@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CelebChat - Группы и Каналы</title>
+    <style>
+        :root {
+            --bg-color: #f0f2f5;
+            --sidebar-bg: #ffffff;
+            --chat-bg: #efe7dd;
+            --my-msg-bg: #eeffde;
+            --their-msg-bg: #ffffff;
+            --primary-color: #3390ec;
+            --text-color: #000;
+            --secondary-text: #707579;
+            --border-color: #dfe1e5;
+            --group-color: #8e44ad;
+            --channel-color: #3498db;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+        body { background-color: var(--bg-color); height: 100vh; display: flex; justify-content: center; align-items: center; }
+
+        .app-container {
+            width: 100%;
+            max-width: 1000px;
+            height: 90vh;
+            background: var(--sidebar-bg);
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            display: flex;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 350px;
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        .sidebar-header { 
+            padding: 15px; 
+            background: var(--sidebar-bg); 
+            border-bottom: 1px solid var(--border-color); 
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        
+        .search-input { 
+            flex: 1;
+            padding: 10px; 
+            border-radius: 8px; 
+            border: 1px solid var(--border-color); 
+            background: var(--bg-color); 
+            outline: none; 
+        }
+
+        .add-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.2s;
+        }
+        .add-btn:hover { background-color: #2675c9; }
+
+        .contact-list { flex: 1; overflow-y: auto; }
+        
+        .contact { display: flex; align-items: center; padding: 12px 15px; cursor: pointer; transition: background 0.2s; }
+        .contact:hover, .contact.active { background-color: #f4f4f5; }
+        
+        .avatar {
+            width: 50px; height: 50px; border-radius: 50%; background-color: #ccc; margin-right: 15px;
+            display: flex; justify-content: center; align-items: center; font-size: 20px; color: white; font-weight: bold;
+            background-size: cover; background-position: center; flex-shrink: 0; position: relative;
+        }
+        
+        /* Бейджики для типов чатов */
+        .avatar.group::after {
+            content: '👥';
+            position: absolute;
+            bottom: -2px;
+            right: -2px;
+            background: white;
+            border-radius: 50%;
+            font-size: 14px;
+            padding: 2px;
+        }
+        .avatar.channel::after {
+            content: '📢';
+            position: absolute;
+            bottom: -2px;
+            right: -2px;
+            background: white;
+            border-radius: 50%;
+            font-size: 14px;
+            padding: 2px;
+        }
+
+        .contact-info { flex: 1; overflow: hidden; }
+        .contact-name { font-weight: 600; margin-bottom: 4px; white-space: nowrap; }
+        .last-message { font-size: 13px; color: var(--secondary-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        /* Chat Area */
+        .chat-area { flex: 1; display: flex; flex-direction: column; background-color: var(--chat-bg); background-image: radial-gradient(#dcd0c0 1px, transparent 1px); background-size: 20px 20px; }
+        .chat-header { padding: 10px 20px; background: var(--sidebar-bg); border-bottom: 1px solid var(--border-color); display: flex; align-items: center; }
+        .chat-status { font-size: 13px; color: var(--primary-color); }
+        .messages-container { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+        
+        .message { max-width: 70%; padding: 10px 15px; border-radius: 12px; position: relative; font-size: 15px; line-height: 1.4; box-shadow: 0 1px 2px rgba(0,0,0,0.1); word-wrap: break-word; }
+        .message.their { align-self: flex-start; background-color: var(--their-msg-bg); border-bottom-left-radius: 0; }
+        .message.my { align-self: flex-end; background-color: var(--my-msg-bg); border-bottom-right-radius: 0; }
+        .message.system { align-self: center; background-color: rgba(0,0,0,0.1); color: #555; font-size: 12px; border-radius: 20px; padding: 5px 15px; max-width: 80%; text-align: center; }
+        
+        .message-time { font-size: 11px; color: var(--secondary-text); float: right; margin-left: 10px; margin-top: 5px; }
+        .message-sender { font-size: 12px; font-weight: bold; color: var(--primary-color); margin-bottom: 4px; display: block; }
+
+        .input-area { padding: 15px; background: var(--sidebar-bg); display: flex; gap: 10px; }
+        .message-input { flex: 1; padding: 12px; border-radius: 20px; border: 1px solid var(--border-color); outline: none; resize: none; height: 45px; }
+        .send-btn { width: 45px; height: 45px; border-radius: 50%; background-color: var(--primary-color); color: white; border: none; cursor: pointer; display: flex; justify-content: center; align-items: center; transition: transform 0.1s; }
+        .send-btn:active { transform: scale(0.95); }
+        .typing-indicator { font-style: italic; font-size: 12px; color: var(--secondary-text); margin-left: 10px; display: none; }
+
+        /* Modal Styles */
+        .modal-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+        .modal {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            width: 400px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+        }
+        .modal h2 { margin-bottom: 15px; font-size: 20px; }
+        .modal input, .modal select {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 15px;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+        }
+        .member-select {
+            height: 150px;
+            overflow-y: auto;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            margin-bottom: 15px;
+            padding: 5px;
+        }
+        .member-option {
+            display: flex;
+            align-items: center;
+            padding: 5px;
+            cursor: pointer;
+        }
+        .member-option:hover { background: #f0f0f0; }
+        .member-option input { width: auto; margin: 0 10px 0 0; margin-bottom: 0; }
+        
+        .modal-buttons { display: flex; justify-content: flex-end; gap: 10px; }
+        .btn-cancel { background: #eee; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; }
+        .btn-create { background: var(--primary-color); color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; }
+
+        @media (max-width: 768px) {
+            .app-container { height: 100vh; border-radius: 0; }
+            .sidebar { width: 70px; }
+            .contact-info, .sidebar-header .search-input, .sidebar-header h2 { display: none; }
+            .sidebar-header { justify-content: center; padding: 10px; }
+            .add-btn { width: 35px; height: 35px; font-size: 20px; }
+            .avatar { margin-right: 0; width: 40px; height: 40px; }
+            .contact { justify-content: center; padding: 10px; }
+            .modal { width: 90%; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <input type="text" class="search-input" placeholder="Поиск..." id="searchInput">
+            <button class="add-btn" id="openModalBtn" title="Создать группу/канал">+</button>
+        </div>
+        <div class="contact-list" id="contactList"></div>
+    </div>
+
+    <div class="chat-area">
+        <div class="chat-header">
+            <div class="avatar" id="currentAvatar"></div>
+            <div>
+                <div class="contact-name" id="currentName">Выберите собеседника</div>
+                <div class="chat-status" id="currentStatus">был(а) недавно</div>
+            </div>
+        </div>
+
+        <div class="messages-container" id="messagesContainer"></div>
+        
+        <div class="typing-indicator" id="typingIndicator">печатает...</div>
+
+        <div class="input-area">
+            <input type="text" class="message-input" placeholder="Напишите сообщение..." id="messageInput">
+            <button class="send-btn" id="sendBtn">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- Модальное окно создания -->
+    <div class="modal-overlay" id="createModal">
+        <div class="modal">
+            <h2 id="modalTitle">Создать чат</h2>
+            <input type="text" id="newChatName" placeholder="Название группы или канала">
+            
+            <select id="chatType">
+                <option value="group">Группа (общий чат)</option>
+                <option value="channel">Канал (лента новостей)</option>
+            </select>
+
+            <div id="membersContainer" style="display:none;">
+                <p style="font-size: 13px; margin-bottom: 5px; color: #666;">Выберите участников:</p>
+                <div class="member-select" id="membersList">
+                    <!-- Чекбоксы участников -->
+                </div>
+            </div>
+
+            <div class="modal-buttons">
+                <button class="btn-cancel" id="closeModalBtn">Отмена</button>
+                <button class="btn-create" id="confirmCreateBtn">Создать</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- ДАННЫЕ ---
+    
+    const getAvatarUrl = (name) => `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=random&color=fff&size=128`;
+
+    // Логика ответов (сокращенная версия для примера, но полная в коде)
+    const botLogic = {
+        elon: {
+            keywords: {
+                hello: ["Привет, землянин.", "Привет. Я занят расчетами орбит.", "Салют!"],
+                work: ["SpaceX сейчас на пике.", "Строим тоннели.", "Нейросеть развивается."],
+                money: ["Криптовалюты нестабильны.", "Марс требует инвестиций.", "Купи акции."],
+                love: ["Любовь — это сложная переменная.", "Я люблю ракеты.", "Мои дети — будущее."],
+                food: ["Я ем пончики.", "Еда — топливо.", "Водоросли на Марсе."],
+                default: ["Марс ждет.", "Ха-ха-ха.", "Нужно больше ракет.", "Время относительное.", "Это будет круто."]
+            }
+        },
+        trump: {
+            keywords: {
+                hello: ["Привет, друг!", "Огромный привет!", "Самый лучший привет!"],
+                work: ["Делаем Америку великой!", "Грандиозно.", "Никто не строит лучше."],
+                money: ["У меня лучшие деньги.", "Китай платит.", "Я очень богат."],
+                love: ["Люблю Америку.", "Лучшие женщины.", "Прекрасно."],
+                food: ["Бургеры.", "Кока-кола.", "Стейк."],
+                default: ["Фейковые новости!", "Поверьте мне.", "Сделаем снова великой!", "Катастрофа!", "Лучшие слова."]
+            }
+        },
+        gordon: {
+            keywords: {
+                hello: ["ГДЕ СТЕЙК?!", "Кто ты?", "Быстро!"],
+                work: ["Отвратительно!", "В мусорку!", "Кухня горит!"],
+                money: ["Идиот сандвич!", "Вкус важнее!", "Плати!"],
+                love: ["Страсть на кухне!", "Сырое мясо!", "Не трогай ножи!"],
+                food: ["Сырое!", "Недожаренное!", "ГДЕ НОГА?!", "Шедевр!"],
+                default: ["Идиот сандвич!", "Позор!", "Боже мой!", "Катастрофа!", "Убирайся!"]
+            }
+        },
+        taylor: {
+            keywords: {
+                hello: ["Привет, милый!", "Рада видеть!", "Как дела?"],
+                work: ["Я в студии.", "Пишу хит.", "Готовлюсь к туру."],
+                money: ["Музыка — искусство.", "Коты дорогие.", "Делаю что люблю."],
+                love: ["Любовь больно.", "Напишу песню.", "Все будет хорошо."],
+                food: ["Печенье.", "Чай с котами.", "Пицца."],
+                default: ["Спасибо!", "Коты милые.", "Верь в себя.", "Новый трек.", "Моя эра."]
+            }
+        },
+        einstein: {
+            keywords: {
+                hello: ["Приветствую.", "Здравствуй.", "Мир физики."],
+                work: ["E=mc².", "Время относительно.", "Квантовая механика."],
+                money: ["Деньги не важны.", "Знание — богатство.", "Живу скромно."],
+                love: ["Сила звезд.", "Бог не играет.", "Воображение."],
+                food: ["Энергия мозга.", "Простая пища.", "Салат."],
+                default: ["Воображение важно.", "Бог не играет.", "Не волнуйся.", "Любопытен.", "Логика."]
+            }
+        },
+        // Добавим заглушку для остальных, чтобы код не был огромным, 
+        // но логика будет работать через fallback на random фразы если бота нет в базе
+        defaultBot: {
+             keywords: {
+                hello: ["Привет!", "Здравствуй.", "Рад видеть."],
+                work: ["Занят делом.", "Работаю.", "Проекты."],
+                money: ["Деньги приходят.", "Бизнес.", "Инвестиции."],
+                love: ["Любовь важна.", "Сердце.", "Чувства."],
+                food: ["Вкусно.", "Еда.", "Обед."],
+                default: ["Интересно.", "Понимаю.", "Да, конечно.", "Хм.", "Окей."]
+            }
+        }
+    };
+
+    // Список знаменитостей (база для добавления в группы)
+    const celebritiesDB = [
+        { id: 1, name: "Илон Маск", avatar: getAvatarUrl("Илон Маск"), color: "#333", botId: "elon" },
+        { id: 2, name: "Тейлор Свифт", avatar: getAvatarUrl("Тейлор Свифт"), color: "#e91e63", botId: "taylor" },
+        { id: 3, name: "Альберт Эйнштейн", avatar: getAvatarUrl("Альберт Эйнштейн"), color: "#795548", botId: "einstein" },
+        { id: 4, name: "Гордон Рамзи", avatar: getAvatarUrl("Гордон Рамзи"), color: "#ff5722", botId: "gordon" },
+        { id: 5, name: "Дональд Трамп", avatar: getAvatarUrl("Дональд Трамп"), color: "#00008b", botId: "trump" },
+        { id: 6, name: "Стив Джобс", avatar: getAvatarUrl("Стив Джобс"), color: "#000", botId: "defaultBot" },
+        { id: 7, name: "Мэрилин Монро", avatar: getAvatarUrl("Мэрилин"), color: "#f8bbd0", botId: "defaultBot" },
+        { id: 8, name: "Арнольд", avatar: getAvatarUrl("Арнольд"), color: "#5d4037", botId: "defaultBot" },
+        { id: 9, name: "Месси", avatar: getAvatarUrl("Месси"), color: "#64b5f6", botId: "defaultBot" },
+        { id: 10, name: "Роналду", avatar: getAvatarUrl("Роналду"), color: "#ef5350", botId: "defaultBot" }
+    ];
+
+    // Хранилище чатов (личные, группы, каналы)
+    let allChats = [
+        ...celebritiesDB.map(c => ({
+            id: c.id,
+            type: 'personal',
+            name: c.name,
+            avatar: c.avatar,
+            color: c.color,
+            botId: c.botId,
+            members: [c.id] // Для личных чатов участник один
+        }))
+    ];
+
+    const chatHistory = {};
+    
+    // --- ЭЛЕМЕНТЫ ---
+    const contactListEl = document.getElementById('contactList');
+    const messagesContainerEl = document.getElementById('messagesContainer');
+    const messageInputEl = document.getElementById('messageInput');
+    const sendBtn = document.getElementById('sendBtn');
+    const currentNameEl = document.getElementById('currentName');
+    const currentAvatarEl = document.getElementById('currentAvatar');
+    const currentStatusEl = document.getElementById('currentStatus');
+    const typingIndicatorEl = document.getElementById('typingIndicator');
+    const searchInput = document.getElementById('searchInput');
+
+    // Modal Elements
+    const modalOverlay = document.getElementById('createModal');
+    const openModalBtn = document.getElementById('openModalBtn');
+    const closeModalBtn = document.getElementById('closeModalBtn');
+    const confirmCreateBtn = document.getElementById('confirmCreateBtn');
+    const chatTypeSelect = document.getElementById('chatType');
+    const membersContainer = document.getElementById('membersContainer');
+    const membersListEl = document.getElementById('membersList');
+    const newChatNameInput = document.getElementById('newChatName');
+
+    let activeChatId = null;
+
+    // --- ФУНКЦИИ ---
+
+    function init() {
+        renderContacts(allChats);
+        
+        // Обработчики кнопок
+        sendBtn.addEventListener('click', sendMessage);
+        messageInputEl.addEventListener('keypress', (e) => { if (e.key === 'Enter') sendMessage(); });
+        
+        // Поиск
+        searchInput.addEventListener('input', (e) => {
+            const query = e.target.value.toLowerCase();
+            const filtered = allChats.filter(c => c.name.toLowerCase().includes(query));
+            renderContacts(filtered);
+        });
+
+        // Модальное окно
+        openModalBtn.addEventListener('click', openCreateModal);
+        closeModalBtn.addEventListener('click', closeCreateModal);
+        chatTypeSelect.addEventListener('change', toggleMembersSelect);
+        confirmCreateBtn.addEventListener('click', createNewChat);
+    }
+
+    // --- МОДАЛЬНОЕ ОКНО ---
+    function openCreateModal() {
+        modalOverlay.style.display = 'flex';
+        newChatNameInput.value = '';
+        chatTypeSelect.value = 'group';
+        toggleMembersSelect();
+        renderMembersCheckboxes();
+    }
+
+    function closeCreateModal() {
+        modalOverlay.style.display = 'none';
+    }
+
+    function toggleMembersSelect() {
+        const type = chatTypeSelect.value;
+        if (type === 'group') {
+            membersContainer.style.display = 'block';
+        } else {
+            membersContainer.style.display = 'none';
+        }
+    }
+
+    function renderMembersCheckboxes() {
+        membersListEl.innerHTML = '';
+        celebritiesDB.forEach(celeb => {
+            const div = document.createElement('div');
+            div.className = 'member-option';
+            div.innerHTML = `
+                <input type="checkbox" value="${celeb.id}" id="mem-${celeb.id}">
+                <label for="mem-${celeb.id}" style="cursor:pointer; display:flex; align-items:center;">
+                    <img src="${celeb.avatar}" style="width:24px; height:24px; border-radius:50%; margin-right:8px;">
+                    ${celeb.name}
+                </label>
+            `;
+            membersListEl.appendChild(div);
+        });
+    }
+
+    function createNewChat() {
+        const name = newChatNameInput.value.trim();
+        const type = chatTypeSelect.value;
+        
+        if (!name) {
+            alert("Введите название!");
+            return;
+        }
+
+        let newChat = {
+            id: Date.now(), // Уникальный ID
+            type: type,
+            name: name,
+            avatar: type === 'group' ? getAvatarUrl(name) : getAvatarUrl(name),
+            color: type === 'group' ? 'var(--group-color)' : 'var(--channel-color)',
+            members: []
+        };
+
+        if (type === 'group') {
+            const checkboxes = membersListEl.querySelectorAll('input[type="checkbox"]:checked');
+            if (checkboxes.length === 0) {
+                alert("Выберите хотя бы одного участника!");
+                return;
+            }
+            checkboxes.forEach(cb => {
+                const memberId = parseInt(cb.value);
+                newChat.members.push(memberId);
+            });
+            // Добавляем системное сообщение
+            addMessageToHistory(newChat.id, `Группа "${name}" создана. Участников: ${newChat.members.length}`, 'system');
+        } else {
+            // Канал
+            newChat.members = []; // В канале нет активных чатящихся ботов, только админ (пользователь)
+            addMessageToHistory(newChat.id, `Канал "${name}" создан. Подписывайтесь на новости!`, 'system');
+            
+            // Симуляция первого поста в канале
+            setTimeout(() => {
+                addMessageToHistory(newChat.id, "Добро пожаловать в официальный канал!", 'them', name);
+                renderMessages(); // Обновить если открыт
+            }, 1000);
+        }
+
+        allChats.unshift(newChat); // Добавить в начало списка
+        renderContacts(allChats);
+        closeCreateModal();
+        openChat(newChat.id);
+    }
+
+    // --- РЕНДЕРИНГ ---
+    function renderContacts(list) {
+        contactListEl.innerHTML = '';
+        list.forEach(chat => {
+            const el = document.createElement('div');
+            el.className = `contact ${activeChatId === chat.id ? 'active' : ''}`;
+            el.onclick = () => openChat(chat.id);
+            
+            let lastMsgText = "Нет сообщений";
+            if (chatHistory[chat.id] && chatHistory[chat.id].length > 0) {
+                const last = chatHistory[chat.id][chatHistory[chat.id].length - 1];
+                lastMsgText = last.text;
+                if (last.sender === 'me') lastMsgText = "Вы: " + lastMsgText;
+            }
+
+            // Иконка в зависимости от типа
+            let avatarClass = 'avatar';
+            if (chat.type === 'group') avatarClass += ' group';
+            if (chat.type === 'channel') avatarClass += ' channel';
+
+            el.innerHTML = `
+                <div class="${avatarClass}" style="background-image: url('${chat.avatar}'); background-color: ${chat.color}"></div>
+                <div class="contact-info">
+                    <div class="contact-name">${chat.name} ${chat.type !== 'personal' ? '' : ''}</div>
+                    <div class="last-message">${lastMsgText}</div>
+                </div>
+            `;
+            contactListEl.appendChild(el);
+        });
+    }
+
+    function openChat(chatId) {
+        activeChatId = chatId;
+        const chat = allChats.find(c => c.id === chatId);
+        
+        currentNameEl.textContent = chat.name;
+        currentAvatarEl.style.backgroundImage = `url('${chat.avatar}')`;
+        currentAvatarEl.style.backgroundColor = chat.color;
+        
+        if (chat.type === 'channel') {
+            currentStatusEl.textContent = `${chatHistory[chatId]?.length || 0} подписчиков`;
+            messageInputEl.placeholder = "Написать пост...";
+        } else if (chat.type === 'group') {
+            currentStatusEl.textContent = `${chat.members.length} участников, онлайн`;
+            messageInputEl.placeholder = "Написать в группу...";
+        } else {
+            currentStatusEl.textContent = "в сети";
+            messageInputEl.placeholder = "Напишите сообщение...";
+        }
+
+        renderMessages();
+        renderContacts(allChats);
+        scrollToBottom();
+    }
+
+    function renderMessages() {
+        messagesContainerEl.innerHTML = '';
+        const history = chatHistory[activeChatId] || [];
+        history.forEach(msg => {
+            appendMessageToDOM(msg);
+        });
+    }
+
+    function appendMessageToDOM(msg) {
+        const div = document.createElement('div');
+        
+        if (msg.sender === 'system') {
+            div.className = 'message system';
+            div.textContent = msg.text;
+        } else {
+            div.className = `message ${msg.sender === 'me' ? 'my' : 'their'}`;
+            
+            let senderNameHtml = '';
+            // В группах показываем имя отправителя
+            if (msg.chatType === 'group' && msg.sender !== 'me') {
+                const member = celebritiesDB.find(c => c.id === msg.realSenderId);
+                const name = member ? member.name : 'Участник';
+                senderNameHtml = `<span class="message-sender" style="color:${member ? member.color : '#333'}">${name}</span>`;
+            }
+            // В каналах показываем название канала
+            if (msg.chatType === 'channel' && msg.sender === 'them') {
+                 senderNameHtml = `<span class="message-sender">${msg.channelName}</span>`;
+            }
+
+            div.innerHTML = `
+                ${senderNameHtml}
+                ${msg.text}
+                <span class="message-time">${msg.time}</span>
+            `;
+        }
+        messagesContainerEl.appendChild(div);
+        scrollToBottom();
+    }
+
+    function scrollToBottom() {
+        messagesContainerEl.scrollTop = messagesContainerEl.scrollHeight;
+    }
+
+    function sendMessage() {
+        if (!activeChatId) return;
+        const text = messageInputEl.value.trim();
+        if (!text) return;
+
+        const chat = allChats.find(c => c.id === activeChatId);
+        const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        
+        const msgObj = {
+            text: text,
+            sender: 'me',
+            time: time,
+            chatType: chat.type
+        };
+
+        addMessageToHistory(activeChatId, text, 'me', time, null, chat.type);
+        appendMessageToDOM(msgObj);
+        
+        messageInputEl.value = '';
+
+        // Логика ответа
+        if (chat.type === 'personal') {
+            simulateBotResponse(chat.botId, text);
+        } else if (chat.type === 'group') {
+            simulateGroupResponse(chat.members, text);
+        } else if (chat.type === 'channel') {
+            // В канале боты не отвечают в чат, но можно сымитировать реакцию (лайки и т.д.), 
+            // или просто ничего. Оставим тишину как в реальном канале, либо авто-пост через время.
+            // Давайте сделаем авто-пост "Новость" иногда.
+            if (Math.random() > 0.7) {
+                setTimeout(() => {
+                    const news = ["Срочная новость!", "Обновление статуса.", "Важное объявление."];
+                    const randomNews = news[Math.floor(Math.random() * news.length)];
+                    const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                    addMessageToHistory(activeChatId, randomNews, 'them', t, null, 'channel', chat.name);
+                    if(activeChatId === chat.id) appendMessageToDOM({text: randomNews, sender: 'them', time: t, chatType: 'channel', channelName: chat.name});
+                }, 2000);
+            }
+        }
+    }
+
+    function addMessageToHistory(chatId, text, sender, time, realSenderId = null, chatType = 'personal', channelName = '') {
+        if (!chatHistory[chatId]) chatHistory[chatId] = [];
+        chatHistory[chatId].push({ text, sender, time, realSenderId, chatType, channelName });
+        renderContacts(allChats);
+    }
+
+    // --- ЛОГИКА ОТВЕТОВ ---
+
+    // Ответ от конкретного бота
+    function getBotReply(botId, userText) {
+        const logic = botLogic[botId] || botLogic['defaultBot'];
+        const lowerText = userText.toLowerCase();
+        let category = 'default';
+        
+        if (lowerText.match(/привет|здравствуй|хай|ку|добрый/)) category = 'hello';
+        else if (lowerText.match(/работ|дел|занят|проект|бизнес/)) category = 'work';
+        else if (lowerText.match(/деньг|богат|купить|цена|дорого/)) category = 'money';
+        else if (lowerText.match(/любовь|люблю|сердц|отношени/)) category = 'love';
+        else if (lowerText.match(/ед|куш|голод|вкусн|обед/)) category = 'food';
+
+        const answers = logic.keywords[category];
+        return answers[Math.floor(Math.random() * answers.length)];
+    }
+
+    function simulateBotResponse(botId, userText) {
+        const person = celebritiesDB.find(c => c.botId === botId); // Находим данные для задержки и цвета
+        const delay = Math.floor(Math.random() * 2000) + 1000;
+        
+        typingIndicatorEl.style.display = 'block';
+        
+        setTimeout(() => {
+            const replyText = getBotReply(botId, userText);
+            const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            
+            typingIndicatorEl.style.display = 'none';
+            addMessageToHistory(activeChatId, replyText, 'them', time, null, 'personal');
+            
+            if (activeChatId) { // Проверка, что мы все еще в чате (хотя activeChatId глобальный)
+                 // Для личного чата realSenderId не нужен для отображения имени, так как имя чата = имя бота
+                 appendMessageToDOM({text: replyText, sender: 'them', time: time, chatType: 'personal'});
+            }
+        }, delay);
+    }
+
+    function simulateGroupResponse(memberIds, userText) {
+        // В группе отвечает случайный участник
+        const randomMemberId = memberIds[Math.floor(Math.random() * memberIds.length)];
+        const member = celebritiesDB.find(c => c.id === randomMemberId);
+        
+        if (!member) return;
+
+        const delay = Math.floor(Math.random() * 3000) + 1000;
+        typingIndicatorEl.style.display = 'block';
+
+        setTimeout(() => {
+            const replyText = getBotReply(member.botId, userText);
+            const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            
+            typingIndicatorEl.style.display = 'none';
+            
+            // Сохраняем realSenderId, чтобы знать, чей аватар/цвет показать
+            addMessageToHistory(activeChatId, replyText, 'them', time, randomMemberId, 'group');
+            
+            if (activeChatId) {
+                appendMessageToDOM({text: replyText, sender: 'them', time: time, chatType: 'group', realSenderId: randomMemberId});
+            }
+        }, delay);
+    }
+
+    init();
+</script>
+
+</body>
+</html>
